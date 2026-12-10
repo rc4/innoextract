@@ -509,6 +509,8 @@ set(UNITTEST_SOURCES
 	src/crypto/sha256.cpp
 	src/crypto/xchacha20.cpp if INNOEXTRACT_HAVE_DECRYPTION
 	
+	src/stream/zstd.cpp if INNOEXTRACT_HAVE_ZSTD
+	
 	src/util/test.hpp
 	src/util/test.cpp
 	

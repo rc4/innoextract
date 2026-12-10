@@ -468,6 +468,7 @@ static void print_header(const setup::header & header) {
 	std::cout << if_not_zero("Uninstall delete entries", header.uninstall_delete_entry_count);
 	std::cout << if_not_zero("Run entries", header.run_entry_count);
 	std::cout << if_not_zero("Uninstall run entries", header.uninstall_run_entry_count);
+	std::cout << if_not_zero("Compiled code version", header.compiled_code_version);
 	
 	std::cout << if_not_equal("Min version", header.winver.begin,
 	                          setup::windows_version::none);
@@ -560,6 +561,8 @@ static const char * guess_extension(const std::string & data) {
 static void print_aux(const setup::info & info) {
 	
 	if(info.wizard_images.empty() && info.wizard_images_small.empty()
+	   && info.wizard_images_back.empty() && info.wizard_images_dynamic_dark.empty()
+	   && info.wizard_images_small_dynamic_dark.empty() && info.wizard_images_back_dynamic_dark.empty()
 	   && info.decompressor_dll.empty() && info.seven_zip_dll.empty()) {
 		return;
 	}
@@ -575,6 +578,30 @@ static void print_aux(const setup::info & info) {
 		std::cout << "Wizard small image #" << (i + 1) << ": "
 		          << print_bytes(info.wizard_images_small[i].length())
 		          << " (" << guess_extension(info.wizard_images_small[i]) << ")\n";
+	}
+	
+	for(size_t i = 0; i < info.wizard_images_back.size(); i++) {
+		std::cout << "Wizard back image #" << (i + 1) << ": "
+		          << print_bytes(info.wizard_images_back[i].length())
+		          << " (" << guess_extension(info.wizard_images_back[i]) << ")\n";
+	}
+	
+	for(size_t i = 0; i < info.wizard_images_dynamic_dark.size(); i++) {
+		std::cout << "Wizard dark image #" << (i + 1) << ": "
+		          << print_bytes(info.wizard_images_dynamic_dark[i].length())
+		          << " (" << guess_extension(info.wizard_images_dynamic_dark[i]) << ")\n";
+	}
+	
+	for(size_t i = 0; i < info.wizard_images_small_dynamic_dark.size(); i++) {
+		std::cout << "Wizard small dark image #" << (i + 1) << ": "
+		          << print_bytes(info.wizard_images_small_dynamic_dark[i].length())
+		          << " (" << guess_extension(info.wizard_images_small_dynamic_dark[i]) << ")\n";
+	}
+	
+	for(size_t i = 0; i < info.wizard_images_back_dynamic_dark.size(); i++) {
+		std::cout << "Wizard back dark image #" << (i + 1) << ": "
+		          << print_bytes(info.wizard_images_back_dynamic_dark[i].length())
+		          << " (" << guess_extension(info.wizard_images_back_dynamic_dark[i]) << ")\n";
 	}
 	
 	if(!info.decompressor_dll.empty()) {
