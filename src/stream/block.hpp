@@ -32,6 +32,8 @@
 #include <istream>
 #include <string>
 
+#include <boost/cstdint.hpp>
+
 #include "util/unique_ptr.hpp"
 
 namespace setup { struct version; }
@@ -78,7 +80,8 @@ public:
 	 *         Reading from this stream may throw a \ref block_error if a block checksum
 	 *         was invalid.
 	 */
-	static pointer get(std::istream & base, const setup::version & version);
+	static pointer get(std::istream & base, const setup::version & version,
+	                   const std::string & key = std::string(), boost::uint32_t block_index = 0);
 	
 };
 

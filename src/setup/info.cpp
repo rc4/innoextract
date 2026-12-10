@@ -26,6 +26,7 @@
 
 #include <boost/foreach.hpp>
 
+#include "crypto/crc32.hpp"
 #include "crypto/hasher.hpp"
 #include "crypto/pbkdf2.hpp"
 #include "crypto/sha256.hpp"
@@ -37,6 +38,7 @@
 #include "setup/file.hpp"
 #include "setup/icon.hpp"
 #include "setup/ini.hpp"
+#include "setup/issigkey.hpp"
 #include "setup/item.hpp"
 #include "setup/language.hpp"
 #include "setup/message.hpp"
@@ -133,6 +135,16 @@ void load_wizard_and_decompressor(std::istream & is, const setup::version & vers
 		}
 	}
 	
+	info.seven_zip_dll.clear();
+	if(version >= INNO_VERSION(6, 5, 0) && !header.seven_zip_library_name.empty()) {
+		if(entries & (info::SevenZipDll | info::NoSkip)) {
+			is >> util::binary_string(info.seven_zip_dll);
+		} else {
+			// 7-zip dll - we don't need this
+			util::binary_string::skip(is);
+		}
+	}
+	
 }
 
 void check_is_end(stream::block_reader::pointer & is, const char * what) {
@@ -145,7 +157,41 @@ void check_is_end(stream::block_reader::pointer & is, const char * what) {
 
 } // anonymous namespace
 
-void info::try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage) {
+void info::load_encryption_header(std::istream & is) {
+	
+	boost::uint32_t expected_crc = util::load<boost::uint32_t>(is);
+	crypto::crc32 actual_crc;
+	actual_crc.init();
+	
+	boost::uint8_t enc_use = actual_crc.load<boost::uint8_t>(is);
+	switch(enc_use) {
+		case 0: header.encryption = header::EncryptionNone; break;
+		case 1: header.encryption = header::EncryptionFiles; break;
+		case 2: header.encryption = header::EncryptionFull; break;
+		default:
+			log_warning << "Unexpected encryption use value: " << unsigned(enc_use);
+			header.encryption = header::EncryptionNone;
+			break;
+	}
+	
+	header.password_salt.resize(44); // 16-byte PBKDF2 salt + 4-byte iterations + 24-byte base nonce
+	is.read(&header.password_salt[0], std::streamsize(header.password_salt.length()));
+	actual_crc.update(&header.password_salt[0], header.password_salt.length());
+	
+	header.password.type = crypto::PBKDF2_SHA256_XChaCha20;
+	is.read(header.password.check, 4);
+	actual_crc.update(header.password.check, 4);
+	
+	if(is.fail()) {
+		throw stream::block_error("could not read encryption header");
+	}
+	if(actual_crc.finalize() != expected_crc) {
+		throw stream::block_error("encryption header CRC32 mismatch");
+	}
+}
+
+void info::try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+                    const std::string & password) {
 	
 	debug("trying to load setup headers for version " << version);
 	
@@ -153,10 +199,31 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 		entries |= Languages;
 	}
 	
-	stream::block_reader::pointer reader = stream::block_reader::get(is, version);
+	std::string block_key;
+	if(version >= INNO_VERSION(6, 5, 0)) {
+		debug("loading encryption header");
+		load_encryption_header(is);
+		codepage = util::cp_utf16le;
+		if(header.encryption == header::EncryptionFull) {
+			if(password.empty()) {
+				throw password_error("Setup headers are encrypted, use the --password option");
+			}
+			block_key = get_key(password);
+			if(!check_key(block_key)) {
+				throw password_error("Incorrect password provided");
+			}
+		}
+	} else {
+		header.encryption = header::EncryptionNone;
+	}
+	
+	stream::block_reader::pointer reader = stream::block_reader::get(is, version, block_key, 0);
 	
 	debug("loading main header");
 	header.load(*reader, version);
+	if(version >= INNO_VERSION(6, 5, 0) && header.encryption != header::EncryptionNone) {
+		header.options |= header::EncryptionUsed;
+	}
 	
 	debug("loading languages");
 	load_entries(*reader, entries, header.language_count, languages, Languages);
@@ -204,6 +271,12 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 	load_entries(*reader, entries, header.task_count, tasks, Tasks);
 	debug("loading directories");
 	load_entries(*reader, entries, header.directory_count, directories, Directories);
+	if(version >= INNO_VERSION(6, 5, 0)) {
+		debug("loading ISSig keys");
+		load_entries(*reader, entries, header.issig_key_count, issig_keys, ISSigKeys);
+	} else {
+		issig_keys.clear();
+	}
 	debug("loading files");
 	load_entries(*reader, entries, header.file_count, files, Files);
 	debug("loading icons");
@@ -230,7 +303,7 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 	
 	// restart the compression stream
 	check_is_end(reader, "unknown data at end of primary header stream");
-	reader = stream::block_reader::get(is, version);
+	reader = stream::block_reader::get(is, version, block_key, 1);
 	
 	debug("loading data entries");
 	load_entries(*reader, entries, header.data_entry_count, data_entries, DataEntries);
@@ -238,7 +311,8 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 	check_is_end(reader, "unknown data at end of secondary header stream");
 }
 
-void info::load(std::istream & is, entry_types entries, util::codepage_id force_codepage) {
+void info::load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+                const std::string & password) {
 	
 	version.load(is);
 	
@@ -272,7 +346,7 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 		try {
 			
 			// Try to parse headers for this version
-			try_load(is, entries, force_codepage);
+			try_load(is, entries, force_codepage, password);
 			
 			if(warnings) {
 				// Parsed without errors but with warnings - try other versions first
@@ -286,6 +360,10 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 			warnings.flush();
 			return;
 			
+		} catch(const password_error &) {
+			
+			throw;
+			
 		} catch(...) {
 			
 			is.clear();
@@ -298,7 +376,7 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 					// Rewind to a previous version that had better results and report those
 					version.value = listed_version;
 					warnings.restore();
-					try_load(is, entries, force_codepage);
+					try_load(is, entries, force_codepage, password);
 				} else {
 					// Otherwise. report results for the current version
 					warnings.flush();

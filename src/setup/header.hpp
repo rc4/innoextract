@@ -168,6 +168,7 @@ struct header {
 	std::string architectures_allowed_expr;
 	std::string architectures_installed_in_64bit_mode_expr;
 	std::string close_applications_filter_excludes;
+	std::string seven_zip_library_name;
 	std::string license_text;
 	std::string info_before;
 	std::string info_after;
@@ -183,6 +184,7 @@ struct header {
 	size_t component_count;
 	size_t task_count;
 	size_t directory_count;
+	size_t issig_key_count;
 	size_t file_count;
 	size_t data_entry_count;
 	size_t icon_count;
@@ -215,6 +217,13 @@ struct header {
 		AlphaPremultiplied
 	};
 	alpha_format image_alpha_format;
+	
+	enum encryption_use {
+		EncryptionNone,
+		EncryptionFiles,
+		EncryptionFull
+	};
+	encryption_use encryption;
 	
 	crypto::checksum password;
 	std::string password_salt;
@@ -296,6 +305,7 @@ NAMED_FLAGS(setup::header::flags)
 NAMED_FLAGS(setup::header::architecture_types)
 NAMED_FLAGS(setup::header::privileges_required_overrides)
 NAMED_ENUM(setup::header::alpha_format)
+NAMED_ENUM(setup::header::encryption_use)
 NAMED_ENUM(setup::header::install_verbosity)
 NAMED_ENUM(setup::header::log_mode)
 NAMED_ENUM(setup::header::style)

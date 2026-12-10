@@ -77,10 +77,18 @@ struct file_entry : public item {
 		SetNtfsCompression,
 		UnsetNtfsCompression,
 		GacInstall,
+		Download,
+		ExtractArchive,
 		
 		// obsolete options:
 		IsReadmeFile
 	);
+	
+	enum verification_type {
+		VerificationNone,
+		VerificationHash,
+		VerificationISSig,
+	};
 	
 	enum file_type {
 		UserFile,
@@ -96,6 +104,15 @@ struct file_entry : public item {
 	std::string destination;
 	std::string install_font_name;
 	std::string strong_assembly_name;
+	std::string excludes;
+	std::string download_issig_source;
+	std::string download_user_name;
+	std::string download_password;
+	std::string extract_archive_password;
+	std::string issig_allowed_keys;
+	
+	crypto::checksum verification_hash;
+	verification_type verification;
 	
 	boost::uint32_t location; //!< index into the data entry list
 	boost::uint32_t attributes;
@@ -120,6 +137,7 @@ struct file_entry : public item {
 } // namespace setup
 
 NAMED_FLAGS(setup::file_entry::flags)
+NAMED_ENUM(setup::file_entry::verification_type)
 NAMED_ENUM(setup::file_entry::file_type)
 
 #endif // INNOEXTRACT_SETUP_FILE_HPP

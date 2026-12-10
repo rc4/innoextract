@@ -26,6 +26,7 @@
 #ifndef INNOEXTRACT_SETUP_INFO_HPP
 #define INNOEXTRACT_SETUP_INFO_HPP
 
+#include <stdexcept>
 #include <vector>
 #include <iosfwd>
 
@@ -43,6 +44,7 @@ struct directory_entry;
 struct file_entry;
 struct icon_entry;
 struct ini_entry;
+struct issig_key_entry;
 struct language_entry;
 struct message_entry;
 struct permission_entry;
@@ -50,6 +52,10 @@ struct registry_entry;
 struct run_entry;
 struct task_entry;
 struct type_entry;
+
+struct password_error : public std::runtime_error {
+	explicit password_error(const std::string & msg) : std::runtime_error(msg) { }
+};
 
 /*!
  * Class used to hold and load the various \ref setup headers.
@@ -69,6 +75,7 @@ struct info {
 		Files,
 		Icons,
 		IniEntries,
+		ISSigKeys,
 		Languages,
 		Messages,
 		Permissions,
@@ -80,6 +87,7 @@ struct info {
 		WizardImages,
 		DecompressorDll,
 		DecryptDll,
+		SevenZipDll,
 		NoSkip,
 		NoUnknownVersion
 	);
@@ -98,6 +106,7 @@ struct info {
 	std::vector<file_entry>       files;                    //! \c Files
 	std::vector<icon_entry>       icons;                    //! \c Icons
 	std::vector<ini_entry>        ini_entries;              //! \c IniEntries
+	std::vector<issig_key_entry>  issig_keys;               //! \c ISSigKeys
 	std::vector<language_entry>   languages;                //! \c Languages
 	std::vector<message_entry>    messages;                 //! \c Messages
 	std::vector<permission_entry> permissions;              //! \c Permissions
@@ -120,6 +129,10 @@ struct info {
 	//! Loading enabled by \c DecryptDll
 	std::string decrypt_dll;
 	
+	//! Contents of the 7-Zip DLL used to extract archives in some versions.
+	//! Loading enabled by \c SevenZipDll
+	std::string seven_zip_dll;
+	
 	/*!
 	 * Load setup headers.
 	 *
@@ -129,8 +142,12 @@ struct info {
 	 *                \ref loader::offsets::header_offset.
 	 * \param entries What kinds of entries to load.
 	 * \param force_codepage Windows codepage to use for strings in ANSI installers.
+	 * \param password Optional password required for fully-encrypted installers.
 	 */
-	void load(std::istream & is, entry_types entries, util::codepage_id force_codepage = 0);
+	void load(std::istream & is, entry_types entries, util::codepage_id force_codepage = 0,
+	          const std::string & password = std::string());
+	
+	void load_encryption_header(std::istream & is);
 	
 	std::string get_key(const std::string & password);
 	
@@ -151,7 +168,8 @@ private:
 	 *
 	 * This function does not set the \ref version member.
 	 */
-	void try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage);
+	void try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+	              const std::string & password);
 	
 	template <class Entry>
 	void load_entries(std::istream & is, entry_types entries, size_t count,

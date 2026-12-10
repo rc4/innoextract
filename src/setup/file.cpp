@@ -56,6 +56,12 @@ STORED_ENUM_MAP(stored_file_type_1, file_entry::UserFile,
 	file_entry::RegSvrExe,
 );
 
+STORED_ENUM_MAP(stored_verification_type, file_entry::VerificationNone,
+	file_entry::VerificationNone,
+	file_entry::VerificationHash,
+	file_entry::VerificationISSig,
+);
+
 } // anonymous namespace
 
 } // namespace setup
@@ -91,6 +97,27 @@ void file_entry::load(std::istream & is, const info & i) {
 	}
 	
 	load_condition_data(is, i);
+	
+	if(i.version >= INNO_VERSION(6, 5, 0)) {
+		is >> util::encoded_string(excludes, i.codepage);
+		is >> util::encoded_string(download_issig_source, i.codepage);
+		is >> util::encoded_string(download_user_name, i.codepage);
+		is >> util::encoded_string(download_password, i.codepage);
+		is >> util::encoded_string(extract_archive_password, i.codepage);
+		is >> util::binary_string(issig_allowed_keys);
+		is.read(verification_hash.sha256, std::streamsize(sizeof(verification_hash.sha256)));
+		verification = stored_enum<stored_verification_type>(is).get();
+		verification_hash.type = (verification == VerificationHash) ? crypto::SHA256 : crypto::None;
+	} else {
+		excludes.clear();
+		download_issig_source.clear();
+		download_user_name.clear();
+		download_password.clear();
+		extract_archive_password.clear();
+		issig_allowed_keys.clear();
+		verification = VerificationNone;
+		verification_hash.type = crypto::None;
+	}
 	
 	load_version_data(is, i.version);
 	
@@ -189,6 +216,10 @@ void file_entry::load(std::istream & is, const info & i) {
 	if(i.version >= INNO_VERSION(5, 2, 5)) {
 		flagreader.add(GacInstall);
 	}
+	if(i.version >= INNO_VERSION(6, 5, 0)) {
+		flagreader.add(Download);
+		flagreader.add(ExtractArchive);
+	}
 	
 	options |= flagreader.finalize();
 	
@@ -239,7 +270,15 @@ NAMES(setup::file_entry::flags, "File Option",
 	"set ntfs compression",
 	"unset ntfs compression",
 	"gac install",
+	"download",
+	"extract archive",
 	"readme",
+)
+
+NAMES(setup::file_entry::verification_type, "File Verification Type",
+	"none",
+	"hash",
+	"issig",
 )
 
 NAMES(setup::file_entry::file_type, "File Entry Type",

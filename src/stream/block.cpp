@@ -34,8 +34,10 @@
 #include <boost/iostreams/read.hpp>
 #include <boost/make_shared.hpp>
 
+#include "configure.hpp"
 #include "release.hpp"
 #include "crypto/crc32.hpp"
+#include "crypto/xchacha20.hpp"
 #include "setup/version.hpp"
 #include "stream/lzma.hpp"
 #include "util/endian.hpp"
@@ -76,7 +78,15 @@ public:
 	typedef base_type::char_type char_type;
 	typedef base_type::category category;
 	
-	inno_block_filter() : pos(0), length(0) { }
+	inno_block_filter() : pos(0), length(0), encrypted(false) { }
+	
+	#if INNOEXTRACT_HAVE_DECRYPTION
+	inno_block_filter(const char key[crypto::xchacha20::key_size],
+	                  const char nonce[crypto::xchacha20::nonce_size])
+		: pos(0), length(0), encrypted(true) {
+		cipher.init(key, nonce);
+	}
+	#endif
 	
 	template <typename Source>
 	bool read_chunk(Source & src) {
@@ -102,6 +112,12 @@ public:
 		if(actual.finalize() != block_crc32) {
 			throw block_error("block CRC32 mismatch");
 		}
+		
+		#if INNOEXTRACT_HAVE_DECRYPTION
+		if(encrypted) {
+			cipher.crypt(buffer, buffer, length);
+		}
+		#endif
 		
 		pos = 0;
 		
@@ -132,6 +148,10 @@ private:
 	
 	size_t pos; //! Current read position in the buffer.
 	size_t length; //! Length of the buffer. This is always 4096 except for the last chunk.
+	bool encrypted;
+	#if INNOEXTRACT_HAVE_DECRYPTION
+	crypto::xchacha20 cipher;
+	#endif
 	char buffer[4096];
 	
 };
@@ -150,7 +170,8 @@ NAMES(stream::block_compression, "Compression",
 
 namespace stream {
 
-block_reader::pointer block_reader::get(std::istream & base, const setup::version & version) {
+block_reader::pointer block_reader::get(std::istream & base, const setup::version & version,
+                                        const std::string & key, boost::uint32_t block_index) {
 	
 	USE_ENUM_NAMES(block_compression)
 	
@@ -202,7 +223,24 @@ block_reader::pointer block_reader::get(std::istream & base, const setup::versio
 	#endif
 	}
 	
-	fis->push(inno_block_filter(), 4096);
+	if(!key.empty()) {
+		#if INNOEXTRACT_HAVE_DECRYPTION
+		if(key.length() != crypto::xchacha20::key_size + crypto::xchacha20::nonce_size) {
+			throw block_error("unexpected key size");
+		}
+		char nonce[crypto::xchacha20::nonce_size];
+		std::memcpy(nonce, key.c_str() + crypto::xchacha20::key_size, crypto::xchacha20::nonce_size);
+		boost::uint32_t special_slice = boost::uint32_t(-2) - block_index;
+		util::little_endian::store(util::little_endian::load<boost::uint32_t>(nonce + 8) ^ special_slice, nonce + 8);
+		fis->push(inno_block_filter(key.c_str(), nonce), 4096);
+		#else
+		(void)block_index;
+		throw block_error("XChaCha20 decryption not supported in this build");
+		#endif
+	} else {
+		(void)block_index;
+		fis->push(inno_block_filter(), 4096);
+	}
 	
 	fis->push(io::restrict(base, 0, stored_size));
 	

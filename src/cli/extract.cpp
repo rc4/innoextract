@@ -988,7 +988,9 @@ void process_file(const fs::path & installer, const extract_options & o) {
 	ifs.seekg(std::streamoff(offsets.header_offset));
 	setup::info info;
 	try {
-		info.load(ifs, entries, o.codepage);
+		info.load(ifs, entries, o.codepage, o.password);
+	} catch(const setup::password_error &) {
+		throw;
 	} catch(const setup::version_error &) {
 		fs::path headerfile = installer;
 		headerfile.replace_extension(".0");

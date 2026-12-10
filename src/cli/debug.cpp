@@ -440,6 +440,9 @@ static void print_header(const setup::header & header) {
 	std::cout << if_not_empty("Modify path", header.app_modify_path);
 	std::cout << if_not_empty("Uninstall reg key", header.create_uninstall_registry_key);
 	std::cout << if_not_empty("Uninstallable", header.uninstallable);
+	std::cout << if_not_empty("Close applications filter", header.close_applications_filter);
+	std::cout << if_not_empty("Close applications filter excludes", header.close_applications_filter_excludes);
+	std::cout << if_not_empty("SevenZip library name", header.seven_zip_library_name);
 	std::cout << if_not_empty("License", header.license_text);
 	std::cout << if_not_empty("Info before text", header.info_before);
 	std::cout << if_not_empty("Info after text", header.info_after);
@@ -455,6 +458,7 @@ static void print_header(const setup::header & header) {
 	std::cout << if_not_zero("Component entries", header.component_count);
 	std::cout << if_not_zero("Task entries", header.task_count);
 	std::cout << if_not_zero("Dir entries", header.directory_count);
+	std::cout << if_not_zero("ISSig key entries", header.issig_key_count);
 	std::cout << if_not_zero("File entries", header.file_count);
 	std::cout << if_not_zero("File location entries", header.data_entry_count);
 	std::cout << if_not_zero("Icon entries", header.icon_count);
@@ -556,7 +560,7 @@ static const char * guess_extension(const std::string & data) {
 static void print_aux(const setup::info & info) {
 	
 	if(info.wizard_images.empty() && info.wizard_images_small.empty()
-	   && info.decompressor_dll.empty()) {
+	   && info.decompressor_dll.empty() && info.seven_zip_dll.empty()) {
 		return;
 	}
 	
@@ -576,6 +580,11 @@ static void print_aux(const setup::info & info) {
 	if(!info.decompressor_dll.empty()) {
 		std::cout << "Decompressor dll: " << print_bytes(info.decompressor_dll.length())
 		          << " (" << guess_extension(info.decompressor_dll) << ")\n";
+	}
+	
+	if(!info.seven_zip_dll.empty()) {
+		std::cout << "SevenZip dll: " << print_bytes(info.seven_zip_dll.length())
+		          << " (" << guess_extension(info.seven_zip_dll) << ")\n";
 	}
 	
 }
@@ -609,7 +618,8 @@ void print_info(const setup::info & info) {
 	std::cout.setf(old, std::ios_base::boolalpha);
 }
 
-static void dump_headers(std::istream & is, const setup::version & version, const extract_options & o, int i) {
+static void dump_headers(std::istream & is, const setup::version & version,
+                         const std::string & key, const extract_options & o, boost::uint32_t i) {
 	
 	std::string filename;
 	{
@@ -638,7 +648,7 @@ static void dump_headers(std::istream & is, const setup::version & version, cons
 	}
 	
 	try {
-		ofs << stream::block_reader::get(is, version)->rdbuf();
+		ofs << stream::block_reader::get(is, version, key, i)->rdbuf();
 	} catch(const std::exception & e) {
 		std::ostringstream oss;
 		oss << "Stream error while dumping " << type << " setup headers!\n";
@@ -651,11 +661,26 @@ static void dump_headers(std::istream & is, const setup::version & version, cons
 
 void dump_headers(std::istream & is, const loader::offsets & offsets, const extract_options & o) {
 	
-	setup::version version;
+	setup::info info;
 	is.seekg(std::streamoff(offsets.header_offset));
-	version.load(is);
+	info.version.load(is);
 	
-	dump_headers(is, version, o, 0);
-	dump_headers(is, version, o, 1);
+	std::string key;
+	if(info.version >= INNO_VERSION(6, 5, 0)) {
+		info.load_encryption_header(is);
+		info.codepage = util::cp_utf16le;
+		if(info.header.encryption == setup::header::EncryptionFull) {
+			if(o.password.empty()) {
+				throw setup::password_error("Setup headers are encrypted, use the --password option");
+			}
+			key = info.get_key(o.password);
+			if(!info.check_key(key)) {
+				throw setup::password_error("Incorrect password provided");
+			}
+		}
+	}
+	
+	dump_headers(is, info.version, key, o, 0);
+	dump_headers(is, info.version, key, o, 1);
 	
 }

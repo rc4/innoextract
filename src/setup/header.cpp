@@ -274,6 +274,11 @@ void header::load(std::istream & is, const version & version) {
 	} else {
 		close_applications_filter_excludes.clear();
 	}
+	if(version >= INNO_VERSION(6, 5, 0)) {
+		is >> util::binary_string(seven_zip_library_name);
+	} else {
+		seven_zip_library_name.clear();
+	}
 	if(version >= INNO_VERSION(5, 2, 5)) {
 		is >> util::ansi_string(license_text);
 		is >> util::ansi_string(info_before);
@@ -327,6 +332,11 @@ void header::load(std::istream & is, const version & version) {
 	}
 	
 	directory_count = util::load<boost::uint32_t>(is, version.bits());
+	if(version >= INNO_VERSION(6, 5, 0)) {
+		issig_key_count = util::load<boost::uint32_t>(is);
+	} else {
+		issig_key_count = 0;
+	}
 	file_count = util::load<boost::uint32_t>(is, version.bits());
 	data_entry_count = util::load<boost::uint32_t>(is, version.bits());
 	icon_count = util::load<boost::uint32_t>(is, version.bits());
@@ -385,28 +395,35 @@ void header::load(std::istream & is, const version & version) {
 		image_alpha_format = AlphaIgnored;
 	}
 	
-	if(version >= INNO_VERSION(6, 4, 0)) {
-		is.read(password.sha256, 4);
-		password.type = crypto::PBKDF2_SHA256_XChaCha20;
-	} else if(version >= INNO_VERSION(5, 3, 9)) {
-		is.read(password.sha1, std::streamsize(sizeof(password.sha1)));
-		password.type = crypto::SHA1;
-	} else if(version >= INNO_VERSION(4, 2, 0)) {
-		is.read(password.md5, std::streamsize(sizeof(password.md5)));
-		password.type = crypto::MD5;
-	} else {
-		password.crc32 = util::load<boost::uint32_t>(is);
-		password.type = crypto::CRC32;
+	if(version >= INNO_VERSION(6, 5, 2)) {
+		image_back_color = util::load<boost::uint32_t>(is);
+		small_image_back_color = util::load<boost::uint32_t>(is);
 	}
-	if(version >= INNO_VERSION(6, 4, 0)) {
-		password_salt.resize(44); // PBKDF2 salt + iteration count + ChaCha2 base nonce
-		is.read(&password_salt[0], std::streamsize(password_salt.length()));
-	} else if(version >= INNO_VERSION(4, 2, 2)) {
-		password_salt.resize(8);
-		is.read(&password_salt[0], std::streamsize(password_salt.length()));
-		password_salt.insert(0, "PasswordCheckHash");
-	} else {
-		password_salt.clear();
+	
+	if(version < INNO_VERSION(6, 5, 0)) {
+		if(version >= INNO_VERSION(6, 4, 0)) {
+			is.read(password.sha256, 4);
+			password.type = crypto::PBKDF2_SHA256_XChaCha20;
+		} else if(version >= INNO_VERSION(5, 3, 9)) {
+			is.read(password.sha1, std::streamsize(sizeof(password.sha1)));
+			password.type = crypto::SHA1;
+		} else if(version >= INNO_VERSION(4, 2, 0)) {
+			is.read(password.md5, std::streamsize(sizeof(password.md5)));
+			password.type = crypto::MD5;
+		} else {
+			password.crc32 = util::load<boost::uint32_t>(is);
+			password.type = crypto::CRC32;
+		}
+		if(version >= INNO_VERSION(6, 4, 0)) {
+			password_salt.resize(44); // PBKDF2 salt + iteration count + ChaCha2 base nonce
+			is.read(&password_salt[0], std::streamsize(password_salt.length()));
+		} else if(version >= INNO_VERSION(4, 2, 2)) {
+			password_salt.resize(8);
+			is.read(&password_salt[0], std::streamsize(password_salt.length()));
+			password_salt.insert(0, "PasswordCheckHash");
+		} else {
+			password_salt.clear();
+		}
 	}
 	
 	if(version >= INNO_VERSION(4, 0, 0)) {
@@ -698,7 +715,7 @@ header::flags header::load_flags(std::istream & is, const version & version) {
 		flagreader.add(AppendDefaultDirName);
 		flagreader.add(AppendDefaultGroupName);
 	}
-	if(version >= INNO_VERSION(4, 2, 2)) {
+	if(version >= INNO_VERSION(4, 2, 2) && version < INNO_VERSION(6, 5, 0)) {
 		flagreader.add(EncryptionUsed);
 	}
 	if(version >= INNO_VERSION(5, 0, 4) && version < INNO_VERSION(5, 6, 1)) {
@@ -776,6 +793,7 @@ void header::decode(util::codepage_id codepage) {
 	util::to_utf8(architectures_allowed_expr, codepage);
 	util::to_utf8(architectures_installed_in_64bit_mode_expr, codepage);
 	util::to_utf8(close_applications_filter_excludes, codepage);
+	util::to_utf8(seven_zip_library_name, codepage);
 	
 }
 
@@ -867,6 +885,12 @@ NAMES(setup::header::alpha_format, "Alpha Format",
 	"ignored",
 	"defined",
 	"premultiplied",
+)
+
+NAMES(setup::header::encryption_use, "Encryption Use",
+	"none",
+	"files",
+	"full",
 )
 
 NAMES(setup::header::install_verbosity, "Install Mode",
