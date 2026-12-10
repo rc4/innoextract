@@ -1,7 +1,7 @@
-innoextract 1.10-dev
+innoextract 1.10-dev-rc4
 
 Known working Inno Setup versions:
-Inno Setup 1.2.10 to 6.3.3
+Inno Setup 1.2.10 to 7.1.1 (and preliminary 7.2.0)
 
 Bug tracker:
-https://innoextract.constexpr.org/issues
+https://github.com/rc4/innoextract/issues

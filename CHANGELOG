@@ -1,5 +1,13 @@
 
-innoextract 1.10 (TBD)
+innoextract 1.10-dev-rc4 (rc4 fork, TBD)
+ - Added support for Inno Setup 6.4.2 and 6.4.3 installers
+ - Added support for Inno Setup 6.5.x, 6.6.x, and 6.7.x installers
+ - Added support for Inno Setup 7.0.x and 7.1.x installers
+ - Added preliminary support for Inno Setup 7.2.0 installers and Zstandard compression
+ - Added support for full header encryption (Encryption=full)
+ - Added support for 64-bit loader offset tables and >2 GiB disk slices (idskb32)
+
+innoextract 1.10 (upstream, TBD)
  - Added support for Inno Setup 6.3.x installers
  - Added support for Inno Setup 6.4.0 installers
  - Added support for a modified Inno Setup 5.3.10 variant

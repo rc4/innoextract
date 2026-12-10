@@ -1,7 +1,10 @@
 
 # innoextract - A tool to unpack installers created by Inno Setup
 
-[Inno Setup](https://jrsoftware.org/isinfo.php) is a tool to create installers for Microsoft Windows applications. innoextract allows to extract such installers under non-Windows systems without running the actual installer using wine. innoextract currently supports installers created by Inno Setup 1.2.10 to 6.3.3.
+> [!NOTE]
+> This repository (`rc4/innoextract`) is a fork of [Daniel Scharrer's innoextract](https://github.com/dscharrer/innoextract) with added support for newer Inno Setup versions (6.4.2–7.2.0 preview, full header encryption, 64-bit offsets/slices, and Zstandard compression).
+
+[Inno Setup](https://jrsoftware.org/isinfo.php) is a tool to create installers for Microsoft Windows applications. innoextract allows to extract such installers under non-Windows systems without running the actual installer using wine. innoextract currently supports installers created by Inno Setup 1.2.10 to 7.1.1 (and preliminary 7.2.0).
 
 In addition to standard Inno Setup installers, innoextract also supports some modified Inno Setup variants including Martijn Laan's My Inno Setup Extensions 1.3.10 to 3.0.6.1 as well as GOG.com's Inno Setup-based game installers. innoextract is able to unpack Wadjet Eye Games installers (to play with AGS), Arx Fatalis patches (for use with Arx Libertatis) as well as various other Inno Setup executables.
 
@@ -11,14 +14,14 @@ See the website for [Linux packages](https://constexpr.org/innoextract/#packages
 
 ## Contact
 
-[Website](https://constexpr.org/innoextract/)
-
-Author: [Daniel Scharrer](https://constexpr.org/)
+* Fork repository & issues: [github.com/rc4/innoextract](https://github.com/rc4/innoextract) (maintained by rc4)
+* Upstream website: [constexpr.org/innoextract](https://constexpr.org/innoextract/) (original author: [Daniel Scharrer](https://constexpr.org/))
 
 ## Dependencies
 
 * **[Boost](https://www.boost.org/) 1.37** or newer
 * **liblzma** from [xz-utils](https://tukaani.org/xz/) *(optional)*
+* **libzstd** from [Zstandard](https://facebook.github.io/zstd/) *(optional, for Inno Setup 7.2.0+ Zstd installers)*
 * **iconv** (*optional*, either as part of the system libc, as is the case with [glibc](https://www.gnu.org/software/libc/) and [uClibc](https://uclibc.org/), or as a separate [libiconv](https://www.gnu.org/software/libiconv/))
 
 For Boost you will need the headers as well as the `iostreams`, `filesystem`, `date_time`, `system` and `program_options` libraries. Older Boost version may work but are not actively supported. The boost `iostreams` library needs to be build with zlib and bzip2 support.
@@ -49,6 +52,7 @@ The default build settings are tuned for users - if you plan to make changes to 
 |:------------------------- |:---------:|:----------- |
 | `BUILD_DECRYPTION`        | `ON`      | Build decryption support.
 | `USE_LZMA`                | `ON`      | Use `liblzma`.
+| `USE_ZSTD`                | `ON`      | Use `libzstd` if available.
 | `WITH_CONV`               | *not set* | The charset conversion library to use. Valid values are `iconv`, `win32` and `builtin`¹. If not set, a library appropriate for the target platform will be chosen.
 | `CMAKE_BUILD_TYPE`        | `Release` | Set to `Debug` to enable debug output.
 | `DEBUG`                   | `OFF`²    | Enable debug output and runtime checks.
@@ -60,6 +64,7 @@ The default build settings are tuned for users - if you plan to make changes to 
 | `USE_DYNAMIC_UTIMENSAT`   | `OFF`     | Dynamically load utimensat(2) if not available at compile time.
 | `USE_STATIC_LIBS`         | `OFF`³    | Turns on static linking for all libraries, including `-static-libgcc` and `-static-libstdc++`. You can also use the individual options below:
 | `LZMA_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link `liblzma`.
+| `Zstd_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link `libzstd`.
 | `Boost_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link Boost. See also `FindBoost.cmake`.
 | `ZLIB_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link `libz`. (used via Boost)
 | `BZip2_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link `libbz2`. (used via Boost)
