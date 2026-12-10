@@ -58,6 +58,7 @@ enum compression_method {
 	BZip2,
 	LZMA1,
 	LZMA2,
+	Zstd,
 	UnknownCompression
 };
 

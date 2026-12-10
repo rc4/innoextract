@@ -36,6 +36,7 @@
 #include "crypto/hasher.hpp"
 #include "crypto/xchacha20.hpp"
 #include "stream/lzma.hpp"
+#include "stream/zstd.hpp"
 #include "stream/restrict.hpp"
 #include "stream/slice.hpp"
 #include "util/endian.hpp"
@@ -181,6 +182,13 @@ chunk_reader::pointer chunk_reader::get(slice_reader & base, const chunk & chunk
 			throw chunk_error("LZMA decompression not supported by this "
 			                  + std::string(innoextract_name) + " build");
 	#endif
+	#if INNOEXTRACT_HAVE_ZSTD
+		case Zstd:   result->push(inno_zstd_decompressor(), 8192); break;
+	#else
+		case Zstd:
+			throw chunk_error("Zstd decompression not supported by this "
+			                  + std::string(innoextract_name) + " build");
+	#endif
 		default: throw chunk_error("unknown chunk compression");
 	}
 	
@@ -231,6 +239,7 @@ NAMES(stream::compression_method, "Compression Method",
 	"bzip2",
 	"lzma1",
 	"lzma2",
+	"zstd",
 	"unknown",
 )
 

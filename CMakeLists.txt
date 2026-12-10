@@ -40,6 +40,7 @@ option(BUILD_DECRYPTION "Build decryption support" ON)
 
 # Optional dependencies
 option(USE_LZMA "Build LZMA decompression support" ON)
+option(USE_ZSTD "Build Zstandard decompression support" ON)
 option(USE_DYNAMIC_UTIMENSAT "Dynamically load utimensat if not available at compile time" OFF)
 
 # Alternative dependencies
@@ -83,6 +84,7 @@ if(WIN32)
 endif()
 option(USE_STATIC_LIBS       "Statically link libraries" ${default_USE_STATIC_LIBS})
 option(LZMA_USE_STATIC_LIBS  "Statically link liblzma"   ${USE_STATIC_LIBS})
+option(Zstd_USE_STATIC_LIBS  "Statically link libzstd"   ${USE_STATIC_LIBS})
 option(ZLIB_USE_STATIC_LIBS  "Statically link libz"      ${USE_STATIC_LIBS})
 option(BZip2_USE_STATIC_LIBS "Statically link libbz2"    ${USE_STATIC_LIBS})
 option(Boost_USE_STATIC_LIBS "Statically link Boost"     ${USE_STATIC_LIBS})
@@ -171,6 +173,17 @@ else()
 	message(WARNING "\nDisabling LZMA decompression support.\n"
 	                "You won't be able to extract most newer Inno Setup installers.")
 	set(INNOEXTRACT_HAVE_LZMA 0)
+endif()
+
+set(INNOEXTRACT_HAVE_ZSTD 0)
+if(USE_ZSTD)
+	find_package(Zstd ${OPTIONAL_DEPENDENCY})
+	if(ZSTD_FOUND)
+		list(APPEND LIBRARIES ${ZSTD_LIBRARIES})
+		include_directories(SYSTEM ${ZSTD_INCLUDE_DIR})
+		add_definitions(${ZSTD_DEFINITIONS})
+		set(INNOEXTRACT_HAVE_ZSTD 1)
+	endif()
 endif()
 
 find_package(Boost REQUIRED COMPONENTS
@@ -449,6 +462,8 @@ set(INNOEXTRACT_SOURCES
 	src/stream/file.cpp
 	src/stream/lzma.hpp
 	src/stream/lzma.cpp if INNOEXTRACT_HAVE_LZMA
+	src/stream/zstd.hpp
+	src/stream/zstd.cpp if INNOEXTRACT_HAVE_ZSTD
 	src/stream/restrict.hpp
 	src/stream/slice.hpp
 	src/stream/slice.cpp
@@ -600,6 +615,10 @@ print_configuration("Decryption support" FIRST
 )
 print_configuration("LZMA decompression" FIRST
 	INNOEXTRACT_HAVE_LZMA "enabled"
+	1                     "disabled"
+)
+print_configuration("Zstd decompression" FIRST
+	INNOEXTRACT_HAVE_ZSTD "enabled"
 	1                     "disabled"
 )
 if(INNOEXTRACT_HAVE_DYNAMIC_UTIMENSAT)
