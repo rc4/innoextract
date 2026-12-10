@@ -265,6 +265,14 @@ void header::load(std::istream & is, const version & version) {
 		// Valid architectures: 'Unknown', 'x86', 'x64', 'Arm32', 'Arm64'
 		is >> util::binary_string(architectures_allowed_expr);
 		is >> util::binary_string(architectures_installed_in_64bit_mode_expr);
+	} else {
+		architectures_allowed_expr.clear();
+		architectures_installed_in_64bit_mode_expr.clear();
+	}
+	if(version >= INNO_VERSION(6, 4, 2)) {
+		is >> util::binary_string(close_applications_filter_excludes);
+	} else {
+		close_applications_filter_excludes.clear();
 	}
 	if(version >= INNO_VERSION(5, 2, 5)) {
 		is >> util::ansi_string(license_text);
@@ -765,6 +773,9 @@ void header::decode(util::codepage_id codepage) {
 	util::to_utf8(setup_mutex, codepage, &lead_bytes);
 	util::to_utf8(changes_environment, codepage);
 	util::to_utf8(changes_associations, codepage);
+	util::to_utf8(architectures_allowed_expr, codepage);
+	util::to_utf8(architectures_installed_in_64bit_mode_expr, codepage);
+	util::to_utf8(close_applications_filter_excludes, codepage);
 	
 }
 
