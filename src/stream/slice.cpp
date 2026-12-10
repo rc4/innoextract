@@ -46,21 +46,23 @@ namespace {
 const char slice_ids[][8] = {
 	{ 'i', 'd', 's', 'k', 'a', '1', '6', 0x1a },
 	{ 'i', 'd', 's', 'k', 'a', '3', '2', 0x1a },
+	{ 'i', 'd', 's', 'k', 'b', '3', '2', 0x1a },
 };
 
 } // anonymous namespace
 
-slice_reader::slice_reader(std::istream * istream, boost::uint32_t offset)
+slice_reader::slice_reader(std::istream * istream, boost::uint64_t offset)
 	: data_offset(offset),
 	  slices_per_disk(1), current_slice(0), slice_size(0),
 	  is(istream) {
 	
-	std::streampos max_size = std::streampos(std::numeric_limits<boost::int32_t>::max());
-	
 	std::streampos file_size = is->seekg(0, std::ios_base::end).tellg();
+	if(file_size < 0) {
+		throw slice_error("could not determine setup file size");
+	}
 	
-	slice_size = boost::uint32_t(std::min(file_size, max_size));
-	if(is->seekg(data_offset).fail()) {
+	slice_size = boost::uint64_t(file_size);
+	if(is->seekg(std::streamoff(data_offset)).fail()) {
 		throw slice_error("could not seek to data");
 	}
 }
@@ -110,9 +112,11 @@ bool slice_reader::open_file(const path_type & file) {
 		throw slice_error("could not read slice magic number in \"" + file.string() + "\"");
 	}
 	bool found = false;
-	for(size_t i = 0; boost::size(slice_ids); i++) {
+	bool is_64bit = false;
+	for(size_t i = 0; i < size_t(boost::size(slice_ids)); i++) {
 		if(!std::memcmp(magic, slice_ids[i], 8)) {
 			found = true;
+			is_64bit = (i == 2);
 			break;
 		}
 	}
@@ -121,16 +125,16 @@ bool slice_reader::open_file(const path_type & file) {
 		throw slice_error("bad slice magic number in \"" + file.string() + "\"");
 	}
 	
-	slice_size = util::load<boost::uint32_t>(ifs);
+	slice_size = is_64bit ? util::load<boost::uint64_t>(ifs) : util::load<boost::uint32_t>(ifs);
 	if(ifs.fail()) {
 		ifs.close();
 		throw slice_error("could not read slice size in \"" + file.string() + "\"");
-	} else if(std::streampos(slice_size) > file_size) {
+	} else if(file_size < 0 || slice_size > boost::uint64_t(file_size)) {
 		ifs.close();
 		std::ostringstream oss;
 		oss << "bad slice size in " << file << ": " << slice_size << " > " << file_size;
 		throw slice_error(oss.str());
-	} else if(std::streampos(slice_size) < ifs.tellg()) {
+	} else if(slice_size < boost::uint64_t(ifs.tellg())) {
 		ifs.close();
 		std::ostringstream oss;
 		oss << "bad slice size in " << file << ": " << slice_size << " < " << ifs.tellg();
@@ -208,17 +212,15 @@ void slice_reader::open(size_t slice) {
 	throw slice_error(oss.str());
 }
 
-bool slice_reader::seek(size_t slice, boost::uint32_t offset) {
+bool slice_reader::seek(size_t slice, boost::uint64_t offset) {
 	
 	seek(slice);
 	
-	offset += data_offset;
-	
-	if(offset > slice_size) {
+	if(offset > slice_size || data_offset > slice_size - offset) {
 		return false;
 	}
 	
-	if(is->seekg(offset).fail()) {
+	if(is->seekg(std::streamoff(offset + data_offset)).fail()) {
 		return false;
 	}
 	
@@ -233,21 +235,21 @@ std::streamsize slice_reader::read(char * buffer, std::streamsize bytes) {
 	
 	while(bytes > 0) {
 		
-		boost::uint32_t read_pos = boost::uint32_t(is->tellg());
-		if(read_pos > slice_size) {
+		std::streampos pos = is->tellg();
+		if(pos < 0 || boost::uint64_t(pos) > slice_size) {
 			break;
 		}
-		boost::uint32_t remaining = slice_size - read_pos;
+		boost::uint64_t remaining = slice_size - boost::uint64_t(pos);
 		if(!remaining) {
 			seek(current_slice + 1);
-			read_pos = boost::uint32_t(is->tellg());
-			if(read_pos > slice_size) {
+			pos = is->tellg();
+			if(pos < 0 || boost::uint64_t(pos) > slice_size) {
 				break;
 			}
-			remaining = slice_size - read_pos;
+			remaining = slice_size - boost::uint64_t(pos);
 		}
 		
-		boost::uint64_t toread = std::min(boost::uint64_t(remaining), boost::uint64_t(bytes));
+		boost::uint64_t toread = std::min(remaining, boost::uint64_t(bytes));
 		toread = std::min(toread, boost::uint64_t(std::numeric_limits<std::streamsize>::max()));
 		if(is->read(buffer, std::streamsize(toread)).fail()) {
 			break;
