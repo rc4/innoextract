@@ -221,7 +221,7 @@ void file_entry::load(std::istream & is, const info & i) {
 		flagreader.add(ExtractArchive);
 	}
 	
-	options |= flagreader.finalize();
+	options |= flagreader.finalize(i.version >= INNO_VERSION(6, 7, 0) ? 8 : 0);
 	
 	if(i.version.bits() == 16 || i.version >= INNO_VERSION(5, 0, 0)) {
 		type = stored_enum<stored_file_type_0>(is).get();

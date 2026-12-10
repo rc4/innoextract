@@ -236,10 +236,16 @@ public:
 		pos = (pos + 1) % stored_bits;
 	}
 	
-	flag_type finalize() const {
-		if(bytes == 3 && pad_bits == 32) {
+	flag_type finalize(size_t min_bytes = 0) const {
+		size_t read_bytes = bytes;
+		if(read_bytes == 3 && pad_bits == 32) {
 			// 3-byte sets are padded to 4 bytes
 			(void)util::load<stored_type>(stream);
+			read_bytes++;
+		}
+		while(read_bytes < min_bytes) {
+			(void)util::load<stored_type>(stream);
+			read_bytes++;
 		}
 		return result;
 	}

@@ -106,6 +106,8 @@ struct header {
 		WizardBorderStyled,
 		WizardKeepAspectRatio,
 		WizardLightButtonsUnstyled,
+		RedirectionGuard,
+		WizardBevelsHidden,
 		
 		// Obsolete flags
 		Uninstallable,
@@ -173,6 +175,11 @@ struct header {
 	std::string architectures_installed_in_64bit_mode_expr;
 	std::string close_applications_filter_excludes;
 	std::string seven_zip_library_name;
+	std::string use_previous_app_dir;
+	std::string use_previous_group;
+	std::string use_previous_setup_type;
+	std::string use_previous_tasks;
+	std::string use_previous_user_info;
 	std::string license_text;
 	std::string info_before;
 	std::string info_after;
@@ -206,9 +213,19 @@ struct header {
 	Color back_color2;
 	Color image_back_color;
 	Color small_image_back_color;
+	Color wizard_back_color;
 	Color image_back_color_dynamic_dark;
 	Color small_image_back_color_dynamic_dark;
+	Color wizard_back_color_dynamic_dark;
 	boost::uint8_t image_opacity;
+	boost::uint8_t back_image_opacity;
+	
+	enum light_control_styling {
+		StylingAll,
+		StylingAllButButtons,
+		StylingOnlyRequired
+	};
+	light_control_styling wizard_light_control_styling;
 	
 	enum style {
 		ClassicStyle,
@@ -324,6 +341,7 @@ NAMED_ENUM(setup::header::install_verbosity)
 NAMED_ENUM(setup::header::log_mode)
 NAMED_ENUM(setup::header::style)
 NAMED_ENUM(setup::header::dark_style)
+NAMED_ENUM(setup::header::light_control_styling)
 NAMED_ENUM(setup::header::auto_bool)
 NAMED_ENUM(setup::header::privilege_level)
 NAMED_ENUM(setup::header::language_detection_method)

@@ -179,10 +179,17 @@ block_reader::pointer block_reader::get(std::istream & base, const setup::versio
 	crypto::crc32 actual_checksum;
 	actual_checksum.init();
 	
-	boost::uint32_t stored_size;
+	boost::uint64_t stored_size;
 	block_compression compression;
 	
-	if(version >= INNO_VERSION(4, 0, 9)) {
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		
+		stored_size = actual_checksum.load<boost::uint64_t>(base);
+		boost::uint8_t compressed = actual_checksum.load<boost::uint8_t>(base);
+		
+		compression = compressed ? LZMA1 : Stored;
+		
+	} else if(version >= INNO_VERSION(4, 0, 9)) {
 		
 		stored_size = actual_checksum.load<boost::uint32_t>(base);
 		boost::uint8_t compressed = actual_checksum.load<boost::uint8_t>(base);
@@ -242,7 +249,7 @@ block_reader::pointer block_reader::get(std::istream & base, const setup::versio
 		fis->push(inno_block_filter(), 4096);
 	}
 	
-	fis->push(io::restrict(base, 0, stored_size));
+	fis->push(io::restrict(base, 0, io::stream_offset(stored_size)));
 	
 	fis->exceptions(std::ios_base::badbit | std::ios_base::failbit);
 	

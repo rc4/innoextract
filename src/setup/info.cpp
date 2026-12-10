@@ -111,8 +111,10 @@ void load_wizard_and_decompressor(std::istream & is, const setup::version & vers
 	
 	info.wizard_images.clear();
 	info.wizard_images_small.clear();
+	info.wizard_images_back.clear();
 	info.wizard_images_dynamic_dark.clear();
 	info.wizard_images_small_dynamic_dark.clear();
+	info.wizard_images_back_dynamic_dark.clear();
 	
 	load_wizard_images(is, version, info.wizard_images, entries);
 	
@@ -120,9 +122,17 @@ void load_wizard_and_decompressor(std::istream & is, const setup::version & vers
 		load_wizard_images(is, version, info.wizard_images_small, entries);
 	}
 	
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		load_wizard_images(is, version, info.wizard_images_back, entries);
+	}
+	
 	if(version >= INNO_VERSION(6, 6, 0)) {
 		load_wizard_images(is, version, info.wizard_images_dynamic_dark, entries);
 		load_wizard_images(is, version, info.wizard_images_small_dynamic_dark, entries);
+	}
+	
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		load_wizard_images(is, version, info.wizard_images_back_dynamic_dark, entries);
 	}
 	
 	info.decompressor_dll.clear();

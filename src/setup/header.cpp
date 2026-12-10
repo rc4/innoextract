@@ -62,6 +62,12 @@ STORED_ENUM_MAP(stored_dark_style, header::LightStyle,
 	header::DynamicDarkStyle
 );
 
+STORED_ENUM_MAP(stored_light_control_styling, header::StylingAll,
+	header::StylingAll,
+	header::StylingAllButButtons,
+	header::StylingOnlyRequired
+);
+
 STORED_ENUM_MAP(stored_bool_auto_no_yes, header::Auto,
 	header::Auto,
 	header::No,
@@ -285,6 +291,19 @@ void header::load(std::istream & is, const version & version) {
 	} else {
 		seven_zip_library_name.clear();
 	}
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		is >> util::binary_string(use_previous_app_dir);
+		is >> util::binary_string(use_previous_group);
+		is >> util::binary_string(use_previous_setup_type);
+		is >> util::binary_string(use_previous_tasks);
+		is >> util::binary_string(use_previous_user_info);
+	} else {
+		use_previous_app_dir.clear();
+		use_previous_group.clear();
+		use_previous_setup_type.clear();
+		use_previous_tasks.clear();
+		use_previous_user_info.clear();
+	}
 	if(version >= INNO_VERSION(5, 2, 5)) {
 		is >> util::ansi_string(license_text);
 		is >> util::ansi_string(info_before);
@@ -415,6 +434,11 @@ void header::load(std::istream & is, const version & version) {
 		image_back_color = util::load<boost::uint32_t>(is);
 		small_image_back_color = util::load<boost::uint32_t>(is);
 	}
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		wizard_back_color = util::load<boost::uint32_t>(is);
+	} else {
+		wizard_back_color = 0;
+	}
 	if(version >= INNO_VERSION(6, 6, 0)) {
 		image_back_color_dynamic_dark = util::load<boost::uint32_t>(is);
 		small_image_back_color_dynamic_dark = util::load<boost::uint32_t>(is);
@@ -422,10 +446,22 @@ void header::load(std::istream & is, const version & version) {
 		image_back_color_dynamic_dark = 0;
 		small_image_back_color_dynamic_dark = 0;
 	}
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		wizard_back_color_dynamic_dark = util::load<boost::uint32_t>(is);
+	} else {
+		wizard_back_color_dynamic_dark = 0;
+	}
 	if(version >= INNO_VERSION(6, 6, 1)) {
 		image_opacity = util::load<boost::uint8_t>(is);
 	} else {
 		image_opacity = 255;
+	}
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		back_image_opacity = util::load<boost::uint8_t>(is);
+		wizard_light_control_styling = stored_enum<stored_light_control_styling>(is).get();
+	} else {
+		back_image_opacity = 255;
+		wizard_light_control_styling = StylingAll;
 	}
 	
 	if(version < INNO_VERSION(6, 5, 0)) {
@@ -683,19 +719,20 @@ header::flags header::load_flags(std::istream & is, const version & version) {
 	if(version >= INNO_VERSION(1, 3, 0) && version < INNO_VERSION(5, 3, 8)) {
 		flagreader.add(CreateUninstallRegKey);
 	}
-	if(version >= INNO_VERSION(1, 3, 1)) {
+	if(version >= INNO_VERSION(1, 3, 1) && version < INNO_VERSION(6, 7, 0)) {
 		flagreader.add(UsePreviousAppDir);
 	}
 	if(version >= INNO_VERSION(1, 3, 3) && version < INNO_VERSION_EXT(6, 4, 0, 1)) {
 		flagreader.add(BackColorHorizontal);
 	}
-	if(version >= INNO_VERSION(1, 3, 10)) {
+	if(version >= INNO_VERSION(1, 3, 10) && version < INNO_VERSION(6, 7, 0)) {
 		flagreader.add(UsePreviousGroup);
 	}
 	if(version >= INNO_VERSION(1, 3, 20)) {
 		flagreader.add(UpdateUninstallLogAppName);
 	}
-	if(version >= INNO_VERSION(2, 0, 0) || (version.is_isx() && version >= INNO_VERSION(1, 3, 10))) {
+	if((version >= INNO_VERSION(2, 0, 0) && version < INNO_VERSION(6, 7, 0)) ||
+	   (version.is_isx() && version >= INNO_VERSION(1, 3, 10))) {
 		flagreader.add(UsePreviousSetupType);
 	}
 	if(version >= INNO_VERSION(2, 0, 0)) {
@@ -703,7 +740,9 @@ header::flags header::load_flags(std::istream & is, const version & version) {
 		flagreader.add(AlwaysShowComponentsList);
 		flagreader.add(FlatComponentsList);
 		flagreader.add(ShowComponentSizes);
-		flagreader.add(UsePreviousTasks);
+		if(version < INNO_VERSION(6, 7, 0)) {
+			flagreader.add(UsePreviousTasks);
+		}
 		flagreader.add(DisableReadyPage);
 	}
 	if(version >= INNO_VERSION(2, 0, 7)) {
@@ -718,7 +757,9 @@ header::flags header::load_flags(std::istream & is, const version & version) {
 	}
 	if(version >= INNO_VERSION(3, 0, 0)) {
 		flagreader.add(UserInfoPage);
-		flagreader.add(UsePreviousUserInfo);
+		if(version < INNO_VERSION(6, 7, 0)) {
+			flagreader.add(UsePreviousUserInfo);
+		}
 	}
 	if(version >= INNO_VERSION(3, 0, 1)) {
 		flagreader.add(UninstallRestartComputer);
@@ -792,10 +833,16 @@ header::flags header::load_flags(std::istream & is, const version & version) {
 		flagreader.add(WizardModern);
 		flagreader.add(WizardBorderStyled);
 		flagreader.add(WizardKeepAspectRatio);
-		flagreader.add(WizardLightButtonsUnstyled);
+		if(version < INNO_VERSION(6, 7, 0)) {
+			flagreader.add(WizardLightButtonsUnstyled);
+		}
+	}
+	if(version >= INNO_VERSION(6, 7, 0)) {
+		flagreader.add(RedirectionGuard);
+		flagreader.add(WizardBevelsHidden);
 	}
 	
-	return flagreader.finalize();
+	return flagreader.finalize(version >= INNO_VERSION(6, 7, 0) ? 8 : 0);
 }
 
 void header::decode(util::codepage_id codepage) {
@@ -834,6 +881,11 @@ void header::decode(util::codepage_id codepage) {
 	util::to_utf8(architectures_installed_in_64bit_mode_expr, codepage);
 	util::to_utf8(close_applications_filter_excludes, codepage);
 	util::to_utf8(seven_zip_library_name, codepage);
+	util::to_utf8(use_previous_app_dir, codepage);
+	util::to_utf8(use_previous_group, codepage);
+	util::to_utf8(use_previous_setup_type, codepage);
+	util::to_utf8(use_previous_tasks, codepage);
+	util::to_utf8(use_previous_user_info, codepage);
 	
 }
 
@@ -896,6 +948,8 @@ NAMES(setup::header::flags, "Setup Option",
 	"wizard border styled",
 	"wizard keep aspect ratio",
 	"wizard light buttons unstyled",
+	"redirection guard",
+	"wizard bevels hidden",
 	"uninstallable",
 	"disable dir page",
 	"disable program group page",
@@ -958,6 +1012,12 @@ NAMES(setup::header::dark_style, "Dark Style",
 	"light",
 	"dark",
 	"dynamic",
+)
+
+NAMES(setup::header::light_control_styling, "Light Control Styling",
+	"all",
+	"all but buttons",
+	"only required",
 )
 
 NAMES(setup::header::auto_bool, "Auto Boolean",
