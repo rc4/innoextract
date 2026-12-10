@@ -79,10 +79,15 @@ namespace {
 void load_wizard_images(std::istream & is, const setup::version & version,
                         std::vector<std::string> & images, info::entry_types entries) {
 	
-	size_t count = 1;
+	boost::int32_t raw_count = 1;
 	if(version >= INNO_VERSION(5, 6, 0)) {
-		count = util::load<boost::uint32_t>(is);
+		raw_count = util::load<boost::int32_t>(is);
 	}
+	if(raw_count < 0) {
+		images.clear();
+		return;
+	}
+	size_t count = size_t(raw_count);
 	
 	if(entries & (info::WizardImages | info::NoSkip)) {
 		images.resize(count);
@@ -106,11 +111,18 @@ void load_wizard_and_decompressor(std::istream & is, const setup::version & vers
 	
 	info.wizard_images.clear();
 	info.wizard_images_small.clear();
+	info.wizard_images_dynamic_dark.clear();
+	info.wizard_images_small_dynamic_dark.clear();
 	
 	load_wizard_images(is, version, info.wizard_images, entries);
 	
 	if(version >= INNO_VERSION(2, 0, 0) || version.is_isx()) {
 		load_wizard_images(is, version, info.wizard_images_small, entries);
+	}
+	
+	if(version >= INNO_VERSION(6, 6, 0)) {
+		load_wizard_images(is, version, info.wizard_images_dynamic_dark, entries);
+		load_wizard_images(is, version, info.wizard_images_small_dynamic_dark, entries);
 	}
 	
 	info.decompressor_dll.clear();

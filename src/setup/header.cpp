@@ -56,6 +56,12 @@ STORED_ENUM_MAP(stored_setup_style, header::ClassicStyle,
 	header::ModernStyle
 );
 
+STORED_ENUM_MAP(stored_dark_style, header::LightStyle,
+	header::LightStyle,
+	header::DarkStyle,
+	header::DynamicDarkStyle
+);
+
 STORED_ENUM_MAP(stored_bool_auto_no_yes, header::Auto,
 	header::Auto,
 	header::No,
@@ -380,13 +386,23 @@ void header::load(std::istream & is, const version & version) {
 	}
 	
 	if(version >= INNO_VERSION(6, 0, 0)) {
-		wizard_style = stored_enum<stored_setup_style>(is).get();
+		if(version < INNO_VERSION(6, 6, 0)) {
+			wizard_style = stored_enum<stored_setup_style>(is).get();
+		} else {
+			wizard_style = ClassicStyle;
+		}
 		wizard_resize_percent_x = util::load<boost::uint32_t>(is);
 		wizard_resize_percent_y = util::load<boost::uint32_t>(is);
 	} else {
 		wizard_style = ClassicStyle;
 		wizard_resize_percent_x = 0;
 		wizard_resize_percent_y = 0;
+	}
+	
+	if(version >= INNO_VERSION(6, 6, 0)) {
+		wizard_dark_style = stored_enum<stored_dark_style>(is).get();
+	} else {
+		wizard_dark_style = LightStyle;
 	}
 	
 	if(version >= INNO_VERSION(5, 5, 7)) {
@@ -398,6 +414,18 @@ void header::load(std::istream & is, const version & version) {
 	if(version >= INNO_VERSION(6, 5, 2)) {
 		image_back_color = util::load<boost::uint32_t>(is);
 		small_image_back_color = util::load<boost::uint32_t>(is);
+	}
+	if(version >= INNO_VERSION(6, 6, 0)) {
+		image_back_color_dynamic_dark = util::load<boost::uint32_t>(is);
+		small_image_back_color_dynamic_dark = util::load<boost::uint32_t>(is);
+	} else {
+		image_back_color_dynamic_dark = 0;
+		small_image_back_color_dynamic_dark = 0;
+	}
+	if(version >= INNO_VERSION(6, 6, 1)) {
+		image_opacity = util::load<boost::uint8_t>(is);
+	} else {
+		image_opacity = 255;
 	}
 	
 	if(version < INNO_VERSION(6, 5, 0)) {
@@ -552,6 +580,10 @@ void header::load(std::istream & is, const version & version) {
 	}
 	
 	options |= load_flags(is, version);
+	
+	if(version >= INNO_VERSION(6, 6, 0)) {
+		wizard_style = (options & WizardModern) ? ModernStyle : ClassicStyle;
+	}
 	
 	if(version < INNO_VERSION(3, 0, 4)) {
 		privileges_required = (options & AdminPrivilegesRequired) ? AdminPriviliges : NoPrivileges;
@@ -749,10 +781,18 @@ header::flags header::load_flags(std::istream & is, const version & version) {
 	if(version >= INNO_VERSION(6, 0, 0)) {
 		flagreader.add(AppNameHasConsts);
 		flagreader.add(UsePreviousPrivileges);
-		flagreader.add(WizardResizable);
+		if(version < INNO_VERSION(6, 6, 0)) {
+			flagreader.add(WizardResizable);
+		}
 	}
 	if(version >= INNO_VERSION(6, 3, 0)) {
 		flagreader.add(UninstallLogging);
+	}
+	if(version >= INNO_VERSION(6, 6, 0)) {
+		flagreader.add(WizardModern);
+		flagreader.add(WizardBorderStyled);
+		flagreader.add(WizardKeepAspectRatio);
+		flagreader.add(WizardLightButtonsUnstyled);
 	}
 	
 	return flagreader.finalize();
@@ -852,6 +892,10 @@ NAMES(setup::header::flags, "Setup Option",
 	"use_previous_privileges",
 	"wizard_resizable",
 	"uninstall_logging",
+	"wizard modern",
+	"wizard border styled",
+	"wizard keep aspect ratio",
+	"wizard light buttons unstyled",
 	"uninstallable",
 	"disable dir page",
 	"disable program group page",
@@ -908,6 +952,12 @@ NAMES(setup::header::log_mode, "Uninstall Log Mode",
 NAMES(setup::header::style, "Style",
 	"classic",
 	"modern",
+)
+
+NAMES(setup::header::dark_style, "Dark Style",
+	"light",
+	"dark",
+	"dynamic",
 )
 
 NAMES(setup::header::auto_bool, "Auto Boolean",
