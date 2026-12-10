@@ -142,6 +142,17 @@ void file_entry::load(std::istream & is, const info & i) {
 		permission = boost::int16_t(-1);
 	}
 	
+	if(i.version >= INNO_VERSION(7, 0, 0)) {
+		bitness = load_entry_bitness(is);
+		if(bitness == Bitness32) {
+			options |= Bits32;
+		} else if(bitness == Bitness64) {
+			options |= Bits64;
+		}
+	} else {
+		bitness = BitnessInstallDefault;
+	}
+	
 	stored_flag_reader<flags> flagreader(is, i.version.bits());
 	
 	flagreader.add(ConfirmOverwrite);
@@ -204,7 +215,7 @@ void file_entry::load(std::istream & is, const info & i) {
 	if(i.version >= INNO_VERSION(5, 1, 0)) {
 		flagreader.add(CreateAllSubDirs);
 	}
-	if(i.version >= INNO_VERSION(5, 1, 2)) {
+	if(i.version >= INNO_VERSION(5, 1, 2) && i.version < INNO_VERSION(7, 0, 0)) {
 		flagreader.add(Bits32);
 		flagreader.add(Bits64);
 	}

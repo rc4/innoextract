@@ -120,6 +120,8 @@ struct file_entry : public item {
 	
 	boost::int16_t permission; //!< index into the permission entry list
 	
+	entry_bitness bitness;
+	
 	flags options;
 	
 	file_type type;

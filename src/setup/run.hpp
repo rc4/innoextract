@@ -67,10 +67,13 @@ struct run_entry : public item {
 	std::string status_message;
 	std::string verb;
 	std::string description;
+	std::string on_log;
 	
 	int show_command;
 	
 	wait_condition wait;
+	
+	entry_bitness bitness;
 	
 	flags options;
 	

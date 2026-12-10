@@ -196,7 +196,11 @@ void header::load(std::istream & is, const version & version) {
 	} else {
 		uninstall_icon_name.clear();
 	}
-	is >> util::binary_string(base_filename);
+	if(version < INNO_VERSION(7, 1, 1)) {
+		is >> util::binary_string(base_filename);
+	} else {
+		base_filename.clear();
+	}
 	if(version >= INNO_VERSION(1, 3, 0) && version < INNO_VERSION(5, 2, 5)) {
 		is >> util::ansi_string(license_text);
 		is >> util::ansi_string(info_before);
@@ -371,6 +375,12 @@ void header::load(std::istream & is, const version & version) {
 	uninstall_delete_entry_count = util::load<boost::uint32_t>(is, version.bits());
 	run_entry_count = util::load<boost::uint32_t>(is, version.bits());
 	uninstall_run_entry_count = util::load<boost::uint32_t>(is, version.bits());
+	
+	if(version >= INNO_VERSION(7, 0, 0)) {
+		compiled_code_version = util::load<boost::uint32_t>(is);
+	} else {
+		compiled_code_version = 0;
+	}
 	
 	boost::int32_t license_size = 0;
 	boost::int32_t info_before_size = 0;

@@ -30,11 +30,22 @@
 #include <iosfwd>
 
 #include "setup/windows.hpp"
+#include "util/enum.hpp"
 
 namespace setup {
 
 struct info;
 struct version;
+
+enum entry_bitness {
+	BitnessInstallDefault,
+	Bitness32,
+	Bitness64,
+	BitnessNative,
+	BitnessCurrentProcess,
+};
+
+entry_bitness load_entry_bitness(std::istream & is);
 
 struct item {
 	
@@ -59,5 +70,7 @@ protected:
 };
 
 } // namespace setup
+
+NAMED_ENUM(setup::entry_bitness)
 
 #endif // INNOEXTRACT_SETUP_ITEM_HPP
