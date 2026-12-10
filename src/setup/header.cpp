@@ -89,6 +89,13 @@ STORED_ENUM_MAP(stored_privileges_1, header::NoPrivileges,
 	header::LowestPrivileges
 );
 
+// 7.2.0+
+STORED_ENUM_MAP(stored_privileges_2, header::NoPrivileges,
+	header::NoPrivileges,
+	header::AdminPriviliges,
+	header::LowestPrivileges
+);
+
 STORED_ENUM_MAP(stored_bool_yes_no_auto, header::Yes,
 	header::Yes,
 	header::No,
@@ -145,6 +152,16 @@ STORED_ENUM_MAP(stored_compression_method_3, stream::UnknownCompression,
 	stream::BZip2,
 	stream::LZMA1,
 	stream::LZMA2
+);
+
+// 7.2.0+
+STORED_ENUM_MAP(stored_compression_method_4, stream::UnknownCompression,
+	stream::Stored,
+	stream::Zlib,
+	stream::BZip2,
+	stream::LZMA1,
+	stream::LZMA2,
+	stream::Zstd
 );
 
 // 6.0.0+
@@ -549,7 +566,9 @@ void header::load(std::istream & is, const version & version) {
 		}
 	}
 	
-	if(version >= INNO_VERSION(5, 3, 7)) {
+	if(version >= INNO_VERSION(7, 2, 0)) {
+		privileges_required = stored_enum<stored_privileges_2>(is).get();
+	} else if(version >= INNO_VERSION(5, 3, 7)) {
 		privileges_required = stored_enum<stored_privileges_1>(is).get();
 	} else if(version >= INNO_VERSION(3, 0, 4) || (version.is_isx() && version >= INNO_VERSION(3, 0, 3))) {
 		privileges_required = stored_enum<stored_privileges_0>(is).get();
@@ -566,7 +585,9 @@ void header::load(std::istream & is, const version & version) {
 		language_detection = stored_enum<stored_language_detection_method>(is).get();
 	}
 	
-	if(version >= INNO_VERSION(5, 3, 9)) {
+	if(version >= INNO_VERSION(7, 2, 0)) {
+		compression = stored_enum<stored_compression_method_4>(is).get();
+	} else if(version >= INNO_VERSION(5, 3, 9)) {
 		compression = stored_enum<stored_compression_method_3>(is).get();
 	} else if(version >= INNO_VERSION(4, 2, 6)) {
 		compression = stored_enum<stored_compression_method_2>(is).get();

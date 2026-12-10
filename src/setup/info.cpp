@@ -138,7 +138,8 @@ void load_wizard_and_decompressor(std::istream & is, const setup::version & vers
 	info.decompressor_dll.clear();
 	if(header.compression == stream::BZip2
 	   || (header.compression == stream::LZMA1 && version == INNO_VERSION(4, 1, 5))
-	   || (header.compression == stream::Zlib && version >= INNO_VERSION(4, 2, 6))) {
+	   || (header.compression == stream::Zlib && version >= INNO_VERSION(4, 2, 6))
+	   || header.compression == stream::Zstd) {
 		if(entries & (info::DecompressorDll | info::NoSkip)) {
 			is >> util::binary_string(info.decompressor_dll);
 		} else {
